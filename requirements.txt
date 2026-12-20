@@ -1,0 +1,10 @@
+# Pinned to the versions the bundled model was trained with (a pickled
+# scikit-learn model must be loaded by the same scikit-learn version).
+fastapi==0.168.3
+uvicorn==0.58.0
+scikit-learn==1.10.0
+scipy==1.18.1
+numpy==2.5.5
+pandas==3.1.2
+joblib==1.6.0
+pydantic==2.14.4

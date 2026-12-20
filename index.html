@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Laptop Price Predictor // Valuation Engine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --table:#d8d4cb; --paper:#f6f5f1; --card:#ffffff; --ring:#e2e5ea; --ring-2:#d3d8df; --well:#f3f4f6;
+  --ink:#1c2330; --ink-2:#5d6778; --ink-3:#8a93a3;
+  --accent:#e2482b; --accent-ink:#c93a20; --accent-soft:rgba(226,72,43,.10);
+  --blue:#257de0; --good:#006c10; --bad:#c93a20; --warn:#9a6700;
+  /* categorical (validated, light surface #ffffff) */
+  --c1:#257de0; --c2:#f47230; --c3:#00b894; --c4:#f2a600; --c5:#ee7fac; --c6:#008a17; --c7:#6a4ce2;
+  --r:12px; --spread:0;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--table)}
+body{font-family:"Instrument Sans",system-ui,sans-serif;color:var(--ink);min-height:100vh;padding:26px 26px 110px;background:var(--table);transition:background-color .6s}
+.mono{font-family:"IBM Plex Mono",monospace}
+.serif{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-weight:400}
+.eyebrow,.card h3{font:600 10.5px/1.2 "Instrument Sans",sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}
+#world{perspective:2400px;perspective-origin:50% 40%}
+.shell{max-width:1500px;margin:0 auto;background:var(--paper);border-radius:18px;padding:22px;box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 30px 60px -30px rgba(28,35,48,.35),0 0 0 1px rgba(28,35,48,.06);transform-origin:50% 50%;transition:transform .9s cubic-bezier(.2,.8,.2,1)}
+/* header = title card */
+header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:22px;align-items:end;margin-bottom:16px}
+header .card{padding:16px 20px 18px}
+.brand{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:12px}
+.brand svg{width:18px;height:18px}
+.brand b{font-weight:600}
+.brand .meta{margin-left:auto;font:400 11.5px "IBM Plex Mono",monospace;color:var(--ink-3)}
+header h1{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-weight:400;font-size:clamp(30px,3vw,42px);line-height:1.05;letter-spacing:-.005em;margin:4px 0 8px}
+header h1 span{color:var(--accent)}
+.ticker{font-size:13px;color:var(--ink-2);display:flex;gap:6px 16px;flex-wrap:wrap}
+.ticker b{color:var(--ink);font-weight:600}
+.ticker .dot{width:7px;height:7px;border-radius:50%;background:#0aac23;display:inline-block;margin-right:6px;vertical-align:1px}
+.hdr-right{display:flex;flex-direction:column;align-items:stretch;gap:10px;min-width:270px}
+.cur{display:flex;flex-direction:column;gap:6px}
+.cur label{font:600 10.5px "Instrument Sans";letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}
+select{appearance:none;background:var(--well) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%235d6778' fill='none' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 11px center;border:0;box-shadow:inset 0 0 0 1px var(--ring-2);color:var(--ink);border-radius:9px;padding:9px 30px 9px 11px;font:500 13px "Instrument Sans",sans-serif;outline:none;cursor:pointer}
+select:hover{box-shadow:inset 0 0 0 1px var(--ink-3)}
+select:focus-visible{box-shadow:inset 0 0 0 1.5px var(--ink),0 0 0 3px rgba(28,35,48,.08)}
+.cur .rate{font:400 11px "IBM Plex Mono",monospace;color:var(--ink-3)}
+.tabs{display:flex;gap:4px;padding:4px;background:var(--well);border-radius:10px;box-shadow:inset 0 0 0 1px var(--ring)}
+.tabs a{flex:1;text-align:center;white-space:nowrap;font:500 12.5px "Instrument Sans";color:var(--ink-2);text-decoration:none;padding:7px 10px;border-radius:7px}
+.tabs a:hover{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(28,35,48,.12)}
+/* cards */
+.card{background:var(--card);border-radius:var(--r);padding:16px 18px;position:relative;box-shadow:inset 0 0 0 1px var(--ring),0 1px 2px rgba(28,35,48,.04);transition:transform .9s cubic-bezier(.2,.8,.2,1),box-shadow .9s}
+.card h3{margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card h3 small{font:400 11px "IBM Plex Mono",monospace;letter-spacing:0;text-transform:none;color:var(--ink-3)}
+.grid{display:grid;grid-template-columns:300px minmax(0,1fr) 330px;gap:14px}
+.left{grid-row:span 2}
+.stage{min-height:470px;padding:10px 6px 6px;overflow:hidden;background:linear-gradient(180deg,#fbfaf7,#f1efe9);}
+.stage svg{width:100%;height:100%;display:block}
+.right{display:flex;flex-direction:column;gap:14px}
+/* form */
+.form{display:grid;grid-template-columns:1fr 1fr;gap:11px 10px}
+.field label{display:block;font:600 10.5px "Instrument Sans";letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3);margin-bottom:5px}
+.field select{width:100%}
+.field.full{grid-column:span 2}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 14px}
+.presets button{background:#fff;border:0;box-shadow:inset 0 0 0 1px var(--ring-2);color:var(--ink-2);font:500 12px "Instrument Sans";padding:6px 11px;border-radius:999px;cursor:pointer}
+.presets button:hover{color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink-3)}
+.presets button.on{background:var(--ink);color:#fff;box-shadow:none}
+.go{margin-top:16px;width:100%;padding:12px 18px 13px;border-radius:999px;border:0;background:var(--ink);color:#fff;font:600 14px/1 "Instrument Sans",sans-serif;cursor:pointer;box-shadow:0 6px 18px -6px rgba(28,35,48,.5)}
+.go:hover{background:#2a3345}
+.go:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.go:disabled{opacity:.6;cursor:progress}
+.ref-note{font-size:12px;color:var(--ink-2);margin-top:12px;line-height:1.5}
+/* value card */
+.value{text-align:left;padding:16px 20px 18px}
+.value .big{font:600 48px/1 "Instrument Sans",sans-serif;letter-spacing:-.02em;margin-top:2px}
+.value .range{font:500 14px "IBM Plex Mono",monospace;margin-top:10px;color:var(--ink)}
+.value .sub{font-size:12px;color:var(--ink-3);margin-top:4px}
+.twin{margin-top:12px;padding-top:10px;border-top:1px solid var(--ring);font-size:13px;color:var(--ink-2);display:flex;justify-content:space-between;align-items:baseline}
+.twin b{color:var(--ink);font:500 14px "IBM Plex Mono",monospace}
+/* meter */
+.meter{position:relative;height:8px;border-radius:999px;background:linear-gradient(90deg,#f0c9a6,#e8895f,#e2482b,#1c2330);margin:16px 0 8px}
+.meter .knob{position:absolute;top:50%;width:20px;height:20px;border-radius:50%;background:#fff;border:5px solid var(--ink);box-shadow:0 2px 6px rgba(28,35,48,.35);transform:translate(-50%,-50%);transition:left .6s cubic-bezier(.2,.8,.2,1)}
+.meter-labels{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-3)}
+.meter-text{font-size:13px;color:var(--ink-2);margin-top:8px}
+.meter-text b{color:var(--ink)}
+/* bottom */
+.bottom{grid-column:2 / span 2;display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px}
+.strip{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:14px}
+.comps{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}
+.comp{display:grid;grid-template-columns:26px minmax(0,1fr);column-gap:10px;padding:4px 0;min-width:0}
+.comp:before{content:attr(data-k);grid-row:span 3;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font:600 12px/24px "Instrument Sans";text-align:center;margin-top:2px}
+.comp .n{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-size:18px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.comp .p{font:500 13.5px "IBM Plex Mono",monospace;margin-top:2px}
+.comp .s{font-size:11.5px;color:var(--ink-3)}
+.nodata{background:repeating-linear-gradient(135deg,rgba(28,35,48,.025) 0 10px,transparent 10px 20px),#fff}
+.badge{font:500 10.5px "IBM Plex Mono",monospace;letter-spacing:.04em;padding:3px 8px;border-radius:999px;color:var(--warn);background:#fdf3dc;box-shadow:inset 0 0 0 1px #f2d48f;text-transform:none}
+.badge.ok{color:var(--good);background:#e6f4e8;box-shadow:inset 0 0 0 1px #a9d8b0}
+.gap-list{list-style:none;font-size:12.5px;color:var(--ink-2);display:grid;gap:7px}
+.gap-list li{display:flex;justify-content:space-between;gap:10px}
+.gap-list li span:last-child{font:400 11.5px "IBM Plex Mono",monospace;color:var(--ink-3)}
+/* lab */
+.section-title{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-size:30px;margin:30px 2px 12px;display:flex;align-items:baseline;gap:14px}
+.section-title:after{content:"";flex:1;height:1px;background:var(--ring-2)}
+.train{margin-bottom:14px}
+.train-head{display:flex;justify-content:space-between;gap:20px;align-items:center;flex-wrap:wrap}
+.train-sub{font-size:13px;color:var(--ink-2)}
+.train-ctl{display:flex;gap:10px;align-items:center}
+.steps{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:14px}
+.step{border-top:3px solid var(--ring);padding-top:7px;font-size:12px;color:var(--ink-3)}
+.step.done{border-color:var(--ink);color:var(--ink-2)}
+.step.now{border-color:var(--accent);color:var(--ink);animation:pulse 1.2s ease-in-out infinite}
+.step.fail{border-color:var(--bad);color:var(--bad)}
+@keyframes pulse{50%{border-color:rgba(226,72,43,.35)}}
+.log{margin-top:12px;max-height:150px;overflow:auto;background:var(--well);border-radius:8px;padding:10px 12px;font:11.5px/1.5 "IBM Plex Mono",monospace;color:var(--ink-2);white-space:pre-wrap;box-shadow:inset 0 0 0 1px var(--ring)}
+.market .future{margin-top:12px;padding-top:10px;border-top:1px dashed var(--ring-2);font-size:12px}
+.mk-row{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.mk-big{font:600 32px/1 "Instrument Sans";letter-spacing:-.02em}
+.mk-sub{font-size:12.5px;color:var(--ink-2);margin-top:4px;line-height:1.45}
+.mk-diff{font:500 12px "IBM Plex Mono",monospace;padding:4px 9px;border-radius:999px;background:var(--well);box-shadow:inset 0 0 0 1px var(--ring)}
+.mk-list{display:grid;gap:6px;margin-top:10px}
+.mk-list a{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:var(--ink-2);text-decoration:none;padding:7px 10px;border-radius:8px;background:var(--well)}
+.mk-list a:hover{color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink-3)}
+.mk-list a span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-list a span:last-child{font-family:"IBM Plex Mono",monospace;color:var(--ink);white-space:nowrap}
+.mk-form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.mk-form input{background:var(--well);border:0;box-shadow:inset 0 0 0 1px var(--ring-2);color:var(--ink);border-radius:8px;padding:8px 10px;font:400 12px "IBM Plex Mono",monospace;min-width:0;outline:none}
+.mk-form input:focus{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.mk-form .full{grid-column:span 2}
+.mk-form button{grid-column:span 2;margin:2px 0 0;padding:10px}
+.mk-link{color:var(--accent-ink);font-size:12px;background:none;border:0;cursor:pointer;padding:0;text-decoration:underline}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:14px}
+.kpi .k{font:600 10.5px "Instrument Sans";color:var(--ink-3);letter-spacing:.09em;text-transform:uppercase}
+.kpi .v{font:600 30px/1.1 "Instrument Sans";letter-spacing:-.02em;margin-top:6px}
+.kpi .d{font-size:12px;color:var(--ink-2);margin-top:4px}
+.kpi .d b{color:var(--good);font-weight:600}
+.lab{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:14px}
+.pipe{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px}
+.pipe .node{background:var(--well);border-radius:9px;padding:8px 11px;line-height:1.35;box-shadow:inset 0 0 0 1px var(--ring)}
+.pipe .node b{display:block;color:var(--ink);font:500 12px "IBM Plex Mono",monospace}
+.pipe .node span{color:var(--ink-2);font-size:11.5px}
+.pipe .arrow{color:var(--ink-3)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--ring)}
+th{color:var(--ink-3);font:600 10.5px "Instrument Sans";letter-spacing:.08em;text-transform:uppercase}
+td.num,th.num{text-align:right;font-family:"IBM Plex Mono",monospace;font-size:12px}
+tr.best td{color:var(--accent-ink);font-weight:600}
+svg text{font-family:"Instrument Sans",sans-serif}
+.axis text{fill:#666666;font-size:10px;font-family:"IBM Plex Mono",monospace}
+.axis line,.axis path{stroke:#e7e7e7}
+#tip{position:fixed;pointer-events:none;background:rgba(255,255,255,.97);border-radius:10px;padding:7px 11px;font-size:12.5px;color:var(--ink);box-shadow:0 0 0 1px rgba(28,35,48,.14),0 6px 18px -6px rgba(28,35,48,.35);opacity:0;transition:opacity .12s;z-index:20;white-space:nowrap}
+#tip .t{color:var(--ink-3);font-size:11.5px}
+.legend{display:grid;gap:7px;font-size:12.5px;min-width:0}
+.legend div{display:flex;align-items:center;gap:8px}
+.legend i{width:10px;height:10px;border-radius:3px;flex:none}
+.legend span{flex:1;color:var(--ink-2);white-space:nowrap}
+.legend b{white-space:nowrap;font:500 12px "IBM Plex Mono",monospace}
+.donut-wrap{display:grid;grid-template-columns:128px 1fr;gap:14px;align-items:center}
+footer{margin-top:24px;font:400 11.5px "IBM Plex Mono",monospace;color:var(--ink-3);text-align:center}
+.err{color:var(--bad);font-size:12.5px;margin-top:8px}
+/* bottom control bar (from the reference) */
+#bar{position:fixed;left:0;right:0;bottom:22px;z-index:5;display:flex;justify-content:center;align-items:center;pointer-events:none}
+#toggle{pointer-events:auto;appearance:none;border:0;border-radius:999px;padding:11px 20px 12px;min-width:206px;background:var(--ink);color:#fff;font:600 14px/1 "Instrument Sans",sans-serif;cursor:pointer;box-shadow:0 6px 18px -6px rgba(28,35,48,.5)}
+#toggle:hover{background:#2a3345}
+#toggle:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+#hint{transition:color .4s,opacity .4s;font-size:13px;color:#4b5261;position:absolute;left:calc(50% + 122px);white-space:nowrap;opacity:0}
+/* exploded view: same page, pulled apart in 3D */
+body.apart{background:radial-gradient(1200px 800px at 50% 30%,#2b3552,#161c2c 70%);overflow:hidden;cursor:grab}
+body.apart.dragging{cursor:grabbing}
+body.apart{user-select:none;-webkit-user-select:none}
+body.apart #hint{color:#efe9df;opacity:1}
+body.apart #toggle{background:#f6f5f1;color:var(--ink)}
+body.apart #world{position:fixed;inset:0;display:flex;justify-content:center;align-items:center}
+body.apart .shell{width:1500px;flex:none;transform-style:preserve-3d;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 80px 120px -40px rgba(0,0,0,.6)}
+body.apart #top,body.apart .grid,body.apart .right,body.apart .bottom,body.apart .strip,body.apart .lab,body.apart .kpis,body.apart header,body.apart .hdr-right,body.apart .stage{transform-style:preserve-3d}
+body.apart .shell .card{transform:translateZ(calc(var(--z,1) * var(--spread) * 1px));box-shadow:inset 0 0 0 1px var(--ring),0 2px 0 #c9ccd3,0 calc(var(--spread) * .5px) calc(var(--spread) * .6px) -12px rgba(10,14,24,.55)}
+body.apart .stage{overflow:visible}
+body.apart #laptop{transform:translateZ(calc(var(--spread) * 1.2px))}
+@media (max-width:1200px){.grid{grid-template-columns:1fr}.left{grid-row:auto}.bottom,.strip,.lab,.kpis{grid-template-columns:1fr}.bottom{grid-column:auto}header{grid-template-columns:1fr}#hint{display:none}}
+</style>
+</head>
+<body>
+<div id="world"><div class="shell">
+<header>
+  <section class="card" style="--z:1.4">
+    <div class="brand"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="9" rx="1.5" fill="none" stroke="#1c2330" stroke-width="1.6"/><path d="M1.5 15.5h17" stroke="#1c2330" stroke-width="1.8" stroke-linecap="round"/><circle cx="10" cy="8.5" r="1.6" fill="#e2482b"/></svg><b>Valuation engine</b><span class="meta" id="metaNote">scikit-learn pipeline</span></div>
+    <div class="eyebrow">Laptop price predictor</div>
+    <h1>What is this laptop <span>really</span> worth?</h1>
+    <div class="ticker" id="ticker"><span><i class="dot"></i>Model online</span></div>
+  </section>
+  <div class="hdr-right">
+    <section class="card" style="--z:1.4">
+      <div class="cur"><label for="currency">Currency</label><select id="currency"></select><div class="rate" id="rateNote"></div></div>
+    </section>
+    <nav class="tabs"><a href="#top">Valuation</a><a href="#lab">Model lab</a><a href="#train">Retrain</a></nav>
+  </div>
+</header>
+
+<div class="grid" id="top">
+  <!-- form -->
+  <section class="card left">
+    <h3>Your laptop <small>preset or custom</small></h3>
+    <div class="presets" id="presets"></div>
+    <form class="form" id="form" onsubmit="return false"></form>
+    <button class="go" id="go">Calculate market value</button>
+    <div class="err" id="err"></div>
+    <p class="ref-note">Value weights show how much the predicted price drops if that one part is swapped for the reference laptop's part: a new Lenovo IdeaPad, Core i5, integrated graphics, 8 GB, 512 GB SSD, 15.6&quot;, no touch.</p>
+  </section>
+
+  <!-- laptop stage -->
+  <section class="card stage"><svg id="laptop" viewBox="0 0 760 470" aria-label="Exploded laptop with component value weights"></svg></section>
+
+  <!-- right column -->
+  <div class="right">
+    <section class="card value">
+      <h3>Estimated fair value</h3>
+      <div class="big" id="price">—</div>
+      <div class="range" id="range">— — —</div>
+      <div class="sub" id="rangeSub">90% prediction interval</div>
+      <div class="twin"><span id="twinLabel">Refurbished equivalent</span><b id="twinPrice">—</b></div>
+    </section>
+    <section class="card">
+      <h3>Market position <small>vs. every dataset listing</small></h3>
+      <div class="meter"><div class="knob" id="knob" style="left:50%"></div></div>
+      <div class="meter-labels"><span>Cheapest</span><span>Median</span><span>Priciest</span></div>
+      <div class="meter-text" id="meterText">—</div>
+    </section>
+    <section class="card">
+      <h3>Price vs. memory <small>what-if, same spec</small></h3>
+      <svg id="ramChart" viewBox="0 0 300 150" style="width:100%"></svg>
+    </section>
+  </div>
+
+  <div class="bottom">
+    <section class="card">
+      <h3>Pricing distribution <small>all dataset listings · this spec marked</small></h3>
+      <svg id="hist" viewBox="0 0 760 190" style="width:100%"></svg>
+    </section>
+    <section class="card">
+      <h3>Value drivers breakdown</h3>
+      <div class="donut-wrap"><svg id="donut" viewBox="0 0 150 150"></svg><div class="legend" id="legend"></div></div>
+    </section>
+  </div>
+</div>
+
+<div class="strip">
+  <section class="card">
+    <h3>Closest real listings <small>nearest specs in the dataset, actual retail prices</small></h3>
+    <div class="comps" id="comps"></div>
+  </section>
+  <section class="card market" id="market">
+    <h3>Live market signals <span class="badge" id="mBadge">eBay</span></h3>
+    <div id="mBody"><div class="ref-note">Checking eBay connection…</div></div>
+    <ul class="gap-list future">
+      <li><span>Value over time (depreciation)</span><span>needs dated sold prices</span></li>
+      <li><span>Liquidity / time to sell</span><span>needs sale history</span></li>
+    </ul>
+  </section>
+</div>
+
+<div class="section-title" id="lab">Model lab</div>
+<section class="card train" id="train">
+  <div class="train-head">
+    <div>
+      <h3 style="margin-bottom:4px">Retrain the model</h3>
+      <div class="train-sub" id="trainSub">Runs the full pipeline here: cross-validated search, held-out test, then swaps the new model in.</div>
+    </div>
+    <div class="train-ctl">
+      <select id="trainMode"><option value="quick">Quick · 20 settings · ~1 min</option><option value="full">Full · 72 settings · ~3 min</option></select>
+      <button class="go" id="trainBtn" style="margin:0;width:auto;padding:10px 18px">Train now</button>
+    </div>
+  </div>
+  <div class="steps" id="steps"></div>
+  <pre class="log" id="trainLog" hidden></pre>
+</section>
+<div class="kpis" id="kpis"></div>
+<div class="lab">
+  <section class="card">
+    <h3>Pipeline</h3>
+    <div class="pipe" id="pipe"></div>
+    <h3 style="margin-top:18px">Model search leaderboard <small>5-fold CV on training split</small></h3>
+    <table id="board"></table>
+  </section>
+  <section class="card">
+    <h3>Predicted vs. actual <small>held-out test set</small></h3>
+    <svg id="scatter" viewBox="0 0 360 300" style="width:100%"></svg>
+  </section>
+  <section class="card">
+    <h3>Feature importance <small>permutation, test set</small></h3>
+    <svg id="imp" viewBox="0 0 360 300" style="width:100%"></svg>
+  </section>
+</div>
+<footer id="foot"></footer>
+</div></div>
+<div id="tip"></div>
+<div id="bar"><button id="toggle" type="button">Take it apart</button><span id="hint">Drag to turn. Scroll to pull apart.</span></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+/* ---------------- currency ----------------
+   The model predicts euros (the dataset's currency). Prices are converted for display only.
+   Reference rates = units per 1 EUR: ECB/Banque de France 7 Dec 2026; PKR from State Bank of
+   Pakistan 16 Dec 2026; AED/SAR via their fixed USD pegs. Replaced by live rates when reachable. */
+const CURRENCIES = {
+  EUR: {sym: "€", name: "Euro", rate: 1},
+  USD: {sym: "$", name: "US dollar", rate: 1.0865},
+  PKR: {sym: "Rs ", name: "Pakistani rupee", rate: 296.57},
+  INR: {sym: "₹", name: "Indian rupee", rate: 100.751},
+  GBP: {sym: "£", name: "British pound", rate: 0.8367},
+  AED: {sym: "AED ", name: "UAE dirham", rate: 1.0865 * 3.6725},
+  SAR: {sym: "SAR ", name: "Saudi riyal", rate: 1.0865 * 3.75},
+  CNY: {sym: "¥", name: "Chinese yuan", rate: 7.2423},
+  JPY: {sym: "¥", name: "Japanese yen", rate: 174.31},
+  CAD: {sym: "C$", name: "Canadian dollar", rate: 1.5447},
+  AUD: {sym: "A$", name: "Australian dollar", rate: 1.6482},
+  CHF: {sym: "CHF ", name: "Swiss franc", rate: 0.9259},
+  TRY: {sym: "₺", name: "Turkish lira", rate: 55.4345},
+  KRW: {sym: "₩", name: "South Korean won", rate: 1425.84},
+  SGD: {sym: "S$", name: "Singapore dollar", rate: 1.4051},
+  MYR: {sym: "RM ", name: "Malaysian ringgit", rate: 4.5231},
+  BRL: {sym: "R$", name: "Brazilian real", rate: 6.1798},
+  ZAR: {sym: "R ", name: "South African rand", rate: 18.9007},
+};
+let CUR = localStorage.getItem("lpp-currency") || "EUR";
+if (!CURRENCIES[CUR]) CUR = "EUR";
+let RATE_SOURCE = "reference rate, Dec 2026";
+const conv = v => v * CURRENCIES[CUR].rate;
+const eur = v => CURRENCIES[CUR].sym + Math.round(conv(v)).toLocaleString("en-US");
+const sgn = v => (v >= 0 ? "+" : "−") + CURRENCIES[CUR].sym + Math.abs(Math.round(conv(v))).toLocaleString("en-US");
+function compact(v) {  // short form for axis labels: €2.5k, Rs 740k
+  const x = conv(v), a = Math.abs(x), sym = CURRENCIES[CUR].sym;
+  if (a >= 1e9) return sym + (x / 1e9).toFixed(1).replace(/\.0$/, "") + "B";
+  if (a >= 1e6) return sym + (x / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+  if (a >= 1e3) return sym + (x / 1e3).toFixed(a >= 1e5 ? 0 : 1).replace(/\.0$/, "") + "k";
+  return sym + Math.round(x);
+}
+let LAST_RESULT = null;
+function buildCurrencyPicker() {
+  const sel = $("#currency");
+  sel.innerHTML = Object.entries(CURRENCIES).map(([c, d]) => `<option value="${c}">${c} · ${d.name}</option>`).join("");
+  sel.value = CUR;
+  sel.onchange = () => { CUR = sel.value; localStorage.setItem("lpp-currency", CUR); rerender(); };
+}
+function rateNote() {
+  const r = CURRENCIES[CUR].rate;
+  $("#rateNote").textContent = CUR === "EUR" ? "Model currency (no conversion)"
+    : `1 EUR = ${r >= 100 ? r.toFixed(2) : r.toFixed(4)} ${CUR} · ${RATE_SOURCE}`;
+}
+function rerender() {
+  rateNote();
+  if (!METRICS) return;
+  lab();
+  if (LAST_RESULT) renderResult(LAST_RESULT); else histogram(null);
+  if (LAST_MARKET) renderMarket(LAST_MARKET);
+}
+async function loadLiveRates() {
+  try {
+    const r = await fetch("https://open.er-api.com/v6/latest/EUR", {cache: "no-store"});
+    const d = await r.json();
+    if (d.result !== "success") return;
+    for (const c in CURRENCIES) if (d.rates[c]) CURRENCIES[c].rate = d.rates[c];
+    RATE_SOURCE = "live, " + new Date(d.time_last_update_unix * 1000).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"});
+    rerender();
+  } catch (e) { /* offline: keep reference rates */ }
+}
+function el(tag, attrs = {}, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const tip = $("#tip");
+function showTip(ev, html) { tip.innerHTML = html; tip.style.opacity = 1;
+  const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8); tip.style.left = x + "px"; tip.style.top = (ev.clientY + 14) + "px"; }
+function hideTip() { tip.style.opacity = 0; }
+function hover(node, html) { node.addEventListener("mousemove", e => showTip(e, typeof html === "function" ? html() : html)); node.addEventListener("mouseleave", hideTip); }
+
+let SCHEMA, METRICS;
+const FIELDS = [
+  ["Brand", "Brand"], ["Model", "Model"], ["CPU", "CPU"], ["GPU", "GPU"],
+  ["RAM", "RAM (GB)"], ["Storage", "Storage (GB)"], ["Screen", "Screen (in)"], ["Storage type", "Storage type"],
+  ["Status", "Condition"], ["Touch", "Touchscreen"],
+];
+const PRESETS = {
+  "Gaming flagship": {Brand:"Asus",Model:"ROG",CPU:"AMD Ryzen 9",GPU:"RTX 4070",RAM:32,Storage:1000,Screen:16,"Storage type":"SSD",Status:"New",Touch:"No"},
+  "MacBook Air M2": {Brand:"Apple",Model:"MacBook Air",CPU:"Apple M2",GPU:"Integrated",RAM:8,Storage:256,Screen:13.6,"Storage type":"SSD",Status:"New",Touch:"No"},
+  "Business ultrabook": {Brand:"Lenovo",Model:"ThinkPad",CPU:"Intel Core i7",GPU:"Integrated",RAM:16,Storage:512,Screen:14,"Storage type":"SSD",Status:"New",Touch:"No"},
+  "Budget student": {Brand:"HP",Model:"15S",CPU:"Intel Core i3",GPU:"Integrated",RAM:8,Storage:256,Screen:15.6,"Storage type":"SSD",Status:"Refurbished",Touch:"No"},
+};
+
+function fillSelect(sel, opts, val) {
+  sel.innerHTML = "";
+  for (const o of opts) { const op = document.createElement("option"); op.value = o; op.textContent = o; sel.appendChild(op); }
+  if (val != null && opts.map(String).includes(String(val))) sel.value = String(val);
+}
+function buildForm() {
+  const f = $("#form");
+  for (const [key, label] of FIELDS) {
+    const d = document.createElement("div"); d.className = "field";
+    d.innerHTML = `<label for="f-${key}">${label}</label><select id="f-${key}" name="${key}"></select>`;
+    f.appendChild(d);
+    const s = d.querySelector("select");
+    if (SCHEMA[key].type === "numeric") {
+      let opts = SCHEMA[key].options.filter(v => key !== "Storage" || v > 0);
+      fillSelect(s, opts.map(v => String(v).replace(/\.0$/, "")));
+    } else fillSelect(s, SCHEMA[key].options);
+  }
+  $("#f-Brand").addEventListener("change", syncModels);
+  const p = $("#presets");
+  for (const name in PRESETS) {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = name;
+    b.onclick = () => { applyPreset(name); run(); }; p.appendChild(b);
+  }
+}
+function syncModels() {
+  const b = $("#f-Brand").value, s = $("#f-Model"), cur = s.value;
+  fillSelect(s, SCHEMA.Model.by_brand[b] || SCHEMA.Model.options, cur);
+}
+function applyPreset(name) {
+  const p = PRESETS[name];
+  document.querySelectorAll("#presets button").forEach(b => b.classList.toggle("on", b.textContent === name));
+  $("#f-Brand").value = p.Brand; syncModels();
+  for (const k in p) { const s = $("#f-" + CSS.escape(k)); if (s) s.value = String(p[k]); }
+}
+function readForm() { const o = {}; for (const [k] of FIELDS) o[k] = $("#f-" + CSS.escape(k)).value; return o; }
+
+/* ---------------- isometric laptop ---------------- */
+const C30 = Math.cos(Math.PI / 6), S30 = 0.5, OX = 380, OY = 205;
+const P = (x, y, z) => [OX + (x - y) * C30, OY + (x + y) * S30 - z];
+const pts = arr => arr.map(p => P(...p).map(v => v.toFixed(1)).join(",")).join(" ");
+function box(g, x, y, z, w, d, h, cls) {
+  const top = [[x,y,z+h],[x+w,y,z+h],[x+w,y+d,z+h],[x,y+d,z+h]];
+  const right = [[x+w,y,z],[x+w,y+d,z],[x+w,y+d,z+h],[x+w,y,z+h]];
+  const front = [[x,y+d,z],[x+w,y+d,z],[x+w,y+d,z+h],[x,y+d,z+h]];
+  el("polygon", {points: pts(front), class: cls + " side"}, g);
+  el("polygon", {points: pts(right), class: cls + " side2"}, g);
+  return el("polygon", {points: pts(top), class: cls + " top"}, g);
+}
+function isoCircle(g, cx, cy, z, r, cls) {
+  const a = []; for (let i = 0; i < 28; i++) { const t = i / 28 * Math.PI * 2; a.push([cx + r * Math.cos(t), cy + r * Math.sin(t), z]); }
+  return el("polygon", {points: pts(a), class: cls}, g);
+}
+let callouts = {};
+function drawLaptop() {
+  const s = $("#laptop"); s.innerHTML = "";
+  const defs = el("defs", {}, s);
+  defs.innerHTML = `<filter id="lift" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#1c2330" flood-opacity=".16"/></filter>
+  <linearGradient id="scr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a3345"/><stop offset="1" stop-color="#151b26"/></linearGradient>
+  <radialGradient id="floor"><stop offset="0" stop-color="#1c2330" stop-opacity=".16"/><stop offset="1" stop-color="#1c2330" stop-opacity="0"/></radialGradient>`;
+  const st = el("style", {}, s);
+  st.textContent = `.hull.top{fill:#f4f2ed;stroke:#1c2330;stroke-width:1.1}.hull.side{fill:#dcd8cf;stroke:#1c2330;stroke-width:1}.hull.side2{fill:#c9c4b9;stroke:#1c2330;stroke-width:1}
+  .part.top{fill:#ffffff;stroke:#1c2330;stroke-width:1}.part.side{fill:#e6e8ec;stroke:#1c2330;stroke-width:.8}.part.side2{fill:#d3d7de;stroke:#1c2330;stroke-width:.8}
+  .gpu.top{fill:#fde4dc;stroke:#c93a20;stroke-width:1.1}.gpu.side{fill:#f6c9bb;stroke:#c93a20;stroke-width:.8}.gpu.side2{fill:#eeb4a2;stroke:#c93a20;stroke-width:.8}
+  .key{fill:#ffffff;stroke:rgba(28,35,48,.28);stroke-width:.6}.fan{fill:rgba(226,72,43,.06);stroke:#c93a20;stroke-width:1}
+  .lead{stroke:#1c2330;stroke-opacity:.45;stroke-width:1;fill:none}.anchor{fill:#e2482b;stroke:#fff;stroke-width:1.5}
+  .co rect{fill:#ffffff;stroke:rgba(28,35,48,.14);stroke-width:1}
+  .co .l{font:600 9.5px 'Instrument Sans',sans-serif;letter-spacing:.09em;fill:#8a93a3}.co .v{font:italic 400 18px 'Instrument Serif',Georgia,serif;fill:#1c2330}.co .w{font:500 11px 'IBM Plex Mono',monospace}`;
+  el("ellipse", {cx: OX, cy: 330, rx: 330, ry: 120, fill: "url(#floor)"}, s);
+  const g = el("g", {}, s);
+  // base + keyboard
+  box(g, 0, 0, 0, 300, 200, 12, "hull");
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 12; c++) {
+    const x = 22 + c * 21, y = 20 + r * 17;
+    el("polygon", {points: pts([[x,y,13],[x+17,y,13],[x+17,y+13,13],[x,y+13,13]]), class: "key"}, g);
+  }
+  el("polygon", {points: pts([[105,125,13],[195,125,13],[195,185,13],[105,185,13]]), class: "key"}, g);
+  // lid (leaning back from the hinge at y=0)
+  const lid = [[0,0,12],[300,0,12],[300,-55,205],[0,-55,205]];
+  el("polygon", {points: pts(lid), fill: "#e9e7e1", stroke: "#1c2330", "stroke-width": 1.2}, g);
+  const scr = [[12,-4,26],[288,-4,26],[288,-52,192],[12,-52,192]];
+  el("polygon", {points: pts(scr), fill: "url(#scr)", stroke: "#1c2330", "stroke-width": 1}, g);
+  for (let i = 1; i < 6; i++) { const t = i / 6; el("line", {x1: P(12, -4 - 48*t, 26 + 166*t)[0], y1: P(12, -4 - 48*t, 26 + 166*t)[1], x2: P(288, -4 - 48*t, 26 + 166*t)[0], y2: P(288, -4 - 48*t, 26 + 166*t)[1], stroke: "rgba(255,255,255,.07)"}, g); }
+  // floating components
+  const fz = 70;
+  [[40,128],[40,150]].forEach(([x,y]) => { box(g, x, y, fz, 95, 14, 5, "part"); for (let i=0;i<8;i++) box(g, x+6+i*11, y+3, fz+5, 7, 8, 2, "part"); });
+  box(g, 185, 140, fz-6, 80, 22, 4, "part"); box(g, 192, 145, fz-2, 22, 12, 3, "part");
+  box(g, 150, 22, fz+28, 120, 70, 10, "gpu");
+  isoCircle(g, 182, 57, fz+39, 22, "fan"); isoCircle(g, 238, 57, fz+39, 22, "fan");
+  isoCircle(g, 182, 57, fz+39, 6, "fan"); isoCircle(g, 238, 57, fz+39, 6, "fan");
+  box(g, 55, 45, fz+18, 56, 56, 6, "part"); box(g, 67, 57, fz+24, 32, 32, 5, "part");
+  // anchors (component -> 3D point) and callout boxes (x,y in svg)
+  callouts = {
+    Display: {a: P(230, -40, 160), box: [560, 22], label: "DISPLAY"},
+    CPU: {a: P(83, 73, fz+29), box: [20, 40], label: "CPU"},
+    GPU: {a: P(210, 22, fz+38), box: [560, 128], label: "GPU"},
+    Memory: {a: P(40, 140, fz+5), box: [20, 300], label: "MEMORY"},
+    Storage: {a: P(265, 160, fz-2), box: [560, 330], label: "STORAGE"},
+    Brand: {a: P(0, 120, 8), box: [20, 170], label: "BRAND & MODEL"},
+    Condition: {a: P(300, 190, 6), box: [400, 400], label: "CONDITION"},
+  };
+  const cg = el("g", {id: "callouts"}, s);
+  for (const k in callouts) {
+    const c = callouts[k], [bx, by] = c.box, w = 192, h = 52;
+    const ex = bx + (bx > c.a[0] ? 0 : w), ey = by + h / 2;
+    el("path", {d: `M${c.a[0]},${c.a[1]} L${(c.a[0]+ex)/2},${ey} L${ex},${ey}`, class: "lead"}, cg);
+    el("circle", {cx: c.a[0], cy: c.a[1], r: 3.2, class: "anchor"}, cg);
+    const co = el("g", {class: "co", transform: `translate(${bx},${by})`, filter: "url(#lift)"}, cg);
+    el("rect", {width: w, height: h, rx: 10}, co);
+    el("text", {x: 10, y: 15, class: "l"}, co, c.label);
+    c.v = el("text", {x: 10, y: 33, class: "v"}, co, "—");
+    c.w = el("text", {x: 10, y: 45, class: "w", fill: "#5d6778"}, co, "Value weight —");
+  }
+}
+function updateCallouts(res) {
+  const i = res.input, d = Object.fromEntries(res.drivers.map(x => [x.component, x.delta]));
+  const vals = {
+    Display: `${i.Screen}" ${i.Touch === "Yes" ? "touch" : "display"}`,
+    CPU: i.CPU, GPU: i.GPU === "Integrated" ? "Integrated graphics" : i.GPU,
+    Memory: `${i.RAM} GB RAM`, Storage: `${i.Storage >= 1000 ? i.Storage/1000 + " TB" : i.Storage + " GB"} ${i["Storage type"]}`,
+    Brand: `${i.Brand} ${i.Model}`, Condition: i.Status,
+  };
+  for (const k in callouts) {
+    const c = callouts[k], v = vals[k];
+    c.v.textContent = v.length > 20 ? v.slice(0, 19) + "…" : v;
+    const dv = d[k] ?? 0;
+    c.w.textContent = "Value weight " + sgn(dv);
+    c.w.setAttribute("fill", Math.abs(dv) < 1 ? "#5d6778" : dv > 0 ? "#006c10" : "#c93a20");
+  }
+}
+
+/* ---------------- charts ---------------- */
+function histogram(res) {
+  const s = $("#hist"); s.innerHTML = "";
+  const H = METRICS.price_histogram, W = 760, h = 190, m = {l: 8, r: 8, t: 22, b: 40};
+  const n = H.counts.length, bw = (W - m.l - m.r) / n, max = Math.max(...H.counts);
+  const y = c => h - m.b - (c / max) * (h - m.t - m.b);
+  const price = res ? res.predicted_price : null;
+  const tiers = [[0, 600, "Budget"], [600, 1200, "Mid tier"], [1200, 2500, "Premium"], [2500, 1e9, "Enthusiast"]];
+  const x = v => m.l + (v / H.edges[n]) * (W - m.l - m.r);
+  tiers.forEach(([a, b, name], i) => {
+    const xa = x(a), xb = Math.min(x(Math.min(b, H.edges[n])), W - m.r);
+    if (i) el("line", {x1: xa, x2: xa, y1: m.t - 6, y2: h - m.b + 4, stroke: "#e7e7e7", "stroke-dasharray": "3 4"}, s);
+    el("text", {x: (xa + xb) / 2, y: h - 10, "text-anchor": "middle", fill: "#5d6778", "font-size": 11, "font-weight": 600}, s, name);
+    el("text", {x: (xa + xb) / 2, y: h - m.b + 14, "text-anchor": "middle", fill: "#8a93a3", "font-size": 9.5, "font-family": "IBM Plex Mono"}, s, b > 1e8 ? `>${compact(a)}` : `${compact(a)}–${compact(b)}`);
+  });
+  H.counts.forEach((c, i) => {
+    const lo = H.edges[i], hi = H.edges[i + 1], on = price != null && price >= lo && price < hi;
+    const bh = Math.max(h - m.b - y(c), c ? 2 : 0);
+    const r = el("rect", {x: m.l + i * bw + 1, y: h - m.b - bh, width: bw - 2, height: bh, rx: 2,
+      fill: on ? "#e2482b" : "#257de0", "fill-opacity": on ? 1 : 0.25 + 0.6 * (c / max)}, s);
+    const hit = el("rect", {x: m.l + i * bw, y: m.t, width: bw, height: h - m.t - m.b, fill: "transparent"}, s);
+    hover(hit, `<div class="t">${eur(lo)} – ${eur(hi)}</div><b>${c}</b> listings`);
+  });
+  el("line", {x1: m.l, x2: W - m.r, y1: h - m.b, y2: h - m.b, stroke: "#c2c2c2"}, s);
+  if (price != null) {
+    const px = x(Math.min(price, H.edges[n] - 1));
+    el("line", {x1: px, x2: px, y1: m.t - 4, y2: h - m.b, stroke: "#e2482b", "stroke-width": 1.5}, s);
+    el("text", {x: px, y: m.t - 8, "text-anchor": px > W - 90 ? "end" : "middle", fill: "#c93a20", "font-size": 11, "font-weight": 600}, s, `★ This spec ${eur(price)}`);
+  }
+}
+function ramChart(res) {
+  const s = $("#ramChart"); s.innerHTML = "";
+  const d = res.ram_curve, W = 300, h = 150, m = {l: 58, r: 10, t: 12, b: 26};
+  const xs = d.map(p => Math.log2(p.ram)), lo = Math.min(...d.map(p => p.price)), hi = Math.max(...d.map(p => p.price));
+  const pad = (hi - lo) * 0.12 || 50;
+  const X = v => m.l + (Math.log2(v) - xs[0]) / (xs.at(-1) - xs[0]) * (W - m.l - m.r);
+  const Y = v => h - m.b - (v - (lo - pad)) / (hi - lo + 2 * pad) * (h - m.t - m.b);
+  const ax = el("g", {class: "axis"}, s);
+  for (let k = 0; k <= 3; k++) { const v = lo - pad + (hi - lo + 2 * pad) * k / 3;
+    el("line", {x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v)}, ax); el("text", {x: m.l - 6, y: Y(v) + 3, "text-anchor": "end"}, ax, compact(v)); }
+  d.forEach(p => el("text", {x: X(p.ram), y: h - 8, "text-anchor": "middle"}, ax, p.ram));
+  el("text", {x: W - m.r, y: h - 8 + 0, "text-anchor": "end", fill: "#8a93a3", "font-size": 0}, s, "");
+  const area = `M${X(d[0].ram)},${h - m.b} ` + d.map(p => `L${X(p.ram)},${Y(p.price)}`).join(" ") + ` L${X(d.at(-1).ram)},${h - m.b}Z`;
+  el("path", {d: area, fill: "rgba(37,125,224,.08)"}, s);
+  el("path", {d: "M" + d.map(p => `${X(p.ram)},${Y(p.price)}`).join(" L"), fill: "none", stroke: "#257de0", "stroke-width": 2, "stroke-linejoin": "round"}, s);
+  const cur = res.input.RAM;
+  const near = d.reduce((a, b) => Math.abs(b.ram - cur) < Math.abs(a.ram - cur) ? b : a);
+  el("circle", {cx: X(near.ram), cy: Y(near.price), r: 5.5, fill: "#e2482b", stroke: "#ffffff", "stroke-width": 2}, s);
+  const cross = el("line", {y1: m.t, y2: h - m.b, stroke: "rgba(28,35,48,.35)", "stroke-dasharray": "3 3", opacity: 0}, s);
+  const hit = el("rect", {x: m.l, y: m.t, width: W - m.l - m.r, height: h - m.t - m.b, fill: "transparent"}, s);
+  hit.addEventListener("mousemove", e => {
+    const r = s.getBoundingClientRect(), vx = (e.clientX - r.left) / r.width * W;
+    const p = d.reduce((a, b) => Math.abs(X(b.ram) - vx) < Math.abs(X(a.ram) - vx) ? b : a);
+    cross.setAttribute("x1", X(p.ram)); cross.setAttribute("x2", X(p.ram)); cross.setAttribute("opacity", 1);
+    showTip(e, `<div class="t">${p.ram} GB RAM${p.ram === near.ram ? " · your spec" : ""}</div><b>${eur(p.price)}</b>`);
+  });
+  hit.addEventListener("mouseleave", () => { cross.setAttribute("opacity", 0); hideTip(); });
+}
+const DRIVER_COLORS = {CPU: "var(--c1)", GPU: "var(--c2)", Memory: "var(--c3)", Storage: "var(--c4)", Display: "var(--c5)", Brand: "var(--c6)", Condition: "var(--c7)"};
+function donut(res) {
+  const s = $("#donut"); s.innerHTML = "";
+  const items = res.drivers.map(d => ({...d, a: Math.abs(d.delta)}));
+  const tot = items.reduce((a, b) => a + b.a, 0) || 1;
+  const cx = 75, cy = 75, R = 66, r = 42;
+  let ang = -Math.PI / 2;
+  const gap = 0.025;
+  items.forEach(it => {
+    const sweep = it.a / tot * Math.PI * 2;
+    if (sweep > gap * 1.5) {
+      const a0 = ang + gap / 2, a1 = ang + sweep - gap / 2, big = a1 - a0 > Math.PI ? 1 : 0;
+      const p = (rad, a) => `${cx + rad * Math.cos(a)},${cy + rad * Math.sin(a)}`;
+      const path = el("path", {d: `M${p(R, a0)} A${R},${R} 0 ${big} 1 ${p(R, a1)} L${p(r, a1)} A${r},${r} 0 ${big} 0 ${p(r, a0)}Z`, fill: DRIVER_COLORS[it.component]}, s);
+      hover(path, `<div class="t">${it.component}</div><b>${sgn(it.delta)}</b> · ${(it.a / tot * 100).toFixed(0)}% of total weight`);
+    }
+    ang += sweep;
+  });
+  el("text", {x: cx, y: cy - 2, "text-anchor": "middle", fill: "#1c2330", "font-size": 15, "font-weight": 600, "font-family": "Instrument Sans"}, s, compact(tot));
+  el("text", {x: cx, y: cy + 12, "text-anchor": "middle", fill: "#5d6778", "font-size": 8.5}, s, "total |weight|");
+  $("#legend").innerHTML = items.slice().sort((a, b) => b.a - a.a).map(it =>
+    `<div><i style="background:${DRIVER_COLORS[it.component]}"></i><span>${it.component}</span><b>${sgn(it.delta)}</b></div>`).join("");
+}
+function renderResult(res) {
+  LAST_RESULT = res;
+  $("#price").textContent = eur(res.predicted_price);
+  $("#range").textContent = `${eur(res.interval.low)} — ${eur(res.interval.high)}`;
+  $("#rangeSub").textContent = `${Math.round(res.interval.level * 100)}% prediction interval · ${(METRICS.interval.test_coverage * 100).toFixed(1)}% coverage on test`;
+  $("#twinLabel").textContent = `Same laptop, ${res.condition_twin.status.toLowerCase()}`;
+  $("#twinPrice").textContent = eur(res.condition_twin.price);
+  $("#knob").style.left = (res.percentile * 100) + "%";
+  $("#meterText").innerHTML = `Priced above <b>${Math.round(res.percentile * 100)}%</b> of the dataset's listings.`;
+  updateCallouts(res); histogram(res); ramChart(res); donut(res);
+  $("#comps").innerHTML = res.comparables.map((c, k) => `<div class="comp" data-k="${"ABCD"[k]}" title="${c.name.replace(/"/g, "&quot;")}"><div class="n">${c.name}</div><div class="p">${eur(c.price)}</div><div class="s">${c.status} · actual listing</div></div>`).join("");
+}
+async function run() {
+  const b = $("#go"); b.disabled = true; $("#err").textContent = "";
+  try {
+    const r = await fetch("/api/predict", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(readForm())});
+    if (!r.ok) throw new Error("API " + r.status);
+    renderResult(await r.json());
+    loadMarket();
+  } catch (e) { $("#err").textContent = "Prediction failed: " + e.message; }
+  finally { b.disabled = false; }
+}
+
+/* ---------------- model lab ---------------- */
+function lab() {
+  const M = METRICS, t = M.test, b = M.baseline_test, dm = M.dummy_test;
+  const pct = (a, z) => ((z - a) / z * 100).toFixed(0);
+  $("#ticker").innerHTML = `<span><i class="dot"></i>Model online</span><span>Dataset: <b>${M.dataset.rows.toLocaleString()}</b> retail listings (priced in EUR)</span><span>Held-out R²: <b>${t.r2.toFixed(3)}</b></span><span>Typical error: <b>±${eur(t.mae)}</b></span><span>Trained ${M.trained_at}</span>`;
+  const kp = [
+    ["Test R²", t.r2.toFixed(3), `original model ${b.r2.toFixed(3)}` + (dm ? ` · median guess ${dm.r2.toFixed(2)}` : "")],
+    ["Test MAE", eur(t.mae), `<b>−${pct(t.mae, b.mae)}%</b> vs original ${eur(b.mae)}`],
+    ["Test RMSE", eur(t.rmse), `<b>−${pct(t.rmse, b.rmse)}%</b> vs original ${eur(b.rmse)}` + (M.cv ? ` · CV ${eur(M.cv.rmse)}` : "")],
+    ["Test MAPE", (t.mape * 100).toFixed(1) + "%", `original ${(b.mape * 100).toFixed(1)}%` + (dm ? ` · median guess ${(dm.mape * 100).toFixed(0)}%` : "")],
+    ["90% interval coverage", (M.interval.test_coverage * 100).toFixed(1) + "%", `on ${M.dataset.test_rows} unseen laptops`],
+  ];
+  $("#kpis").innerHTML = kp.map(([k, v, d]) => `<div class="card kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join("");
+  const short = n => n.replace("Regressor", "").replace("HistGradientBoosting", "HistGB").replace("GradientBoosting", "GradBoost");
+  $("#pipe").innerHTML = [
+    ["Raw input", "10 columns"], ["LaptopFeatures", "+7 engineered: CPU tier, GPU score, log RAM…"],
+    ["ColumnTransformer", "impute · scale · one-hot"], ["log(price) target", "TransformedTargetRegressor"],
+    [short(M.best_model) === "Voting" ? "Ridge + GradBoost" : short(M.best_model), "best of " + M.cv.candidates + " candidates × " + M.cv.folds + " folds"],
+  ].map(([b, s], i) => (i ? '<span class="arrow">→</span>' : "") + `<div class="node"><b>${b}</b><span>${s}</span></div>`).join("");
+  $("#board").innerHTML = `<tr><th>Model family</th><th class="num">CV RMSE</th><th class="num">CV R²</th><th class="num">Tried</th></tr>` +
+    M.leaderboard.map(r => `<tr class="${r.model === M.best_model ? "best" : ""}"><td>${r.model === "VotingRegressor" ? "Voting (Ridge + GradBoost)" : short(r.model)}${r.model === M.best_model ? " ★" : ""}</td><td class="num">${eur(r.cv_rmse)} ±${Math.round(r.cv_rmse_std)}</td><td class="num">${r.cv_r2.toFixed(3)}</td><td class="num">${r.candidates_tried}</td></tr>`).join("");
+  // scatter
+  $("#scatter").innerHTML = ""; $("#imp").innerHTML = "";
+  const s = $("#scatter"), W = 360, h = 300, m = {l: 56, r: 14, t: 24, b: 30};
+  const mx = 6000, X = v => m.l + Math.min(v, mx) / mx * (W - m.l - m.r), Y = v => h - m.b - Math.min(v, mx) / mx * (h - m.t - m.b);
+  const ax = el("g", {class: "axis"}, s);
+  for (let v = 0; v <= mx; v += 2000) { el("line", {x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v)}, ax); el("text", {x: m.l - 6, y: Y(v) + 3, "text-anchor": "end"}, ax, compact(v)); el("text", {x: X(v), y: h - 12, "text-anchor": "middle"}, ax, compact(v)); }
+  el("text", {x: W - m.r, y: h - 1, "text-anchor": "end", fill: "#5d6778", "font-size": 10}, s, "Actual price");
+  el("text", {x: m.l, y: 11, fill: "#5d6778", "font-size": 10}, s, "Predicted price ↑");
+  el("line", {x1: X(0), y1: Y(0), x2: X(mx), y2: Y(mx), stroke: "#e2482b", "stroke-dasharray": "4 4", "stroke-width": 1.2}, s);
+  el("text", {x: X(3700), y: Y(4000) - 6, fill: "#c93a20", "font-size": 10, transform: `rotate(-38 ${X(3700)} ${Y(4000) - 6})`}, s, "perfect prediction");
+  M.test_points.forEach(([a, p]) => { const c = el("circle", {cx: X(a), cy: Y(p), r: 3, fill: "#257de0", "fill-opacity": .55, stroke: "#ffffff", "stroke-width": .8}, s);
+    hover(c, `<div class="t">Actual ${eur(a)}</div>Predicted <b>${eur(p)}</b> (${p >= a ? "+" : ""}${((p - a) / a * 100).toFixed(0)}%)`); });
+  // importance
+  const im = $("#imp"), d = M.permutation_importance, mxI = d[0].rmse_increase, rowH = 27;
+  d.forEach((r, i) => {
+    const y0 = 8 + i * rowH, w = Math.max(r.rmse_increase / mxI * 190, 2);
+    el("text", {x: 92, y: y0 + 13, "text-anchor": "end", fill: "#1c2330", "font-size": 11.5}, im, r.feature);
+    const bar = el("rect", {x: 100, y: y0 + 3, width: w, height: 14, rx: 3, fill: "#257de0"}, im);
+    el("text", {x: 106 + w, y: y0 + 14, fill: "#5d6778", "font-size": 10.5, "font-family": "IBM Plex Mono"}, im, "+" + eur(r.rmse_increase));
+    hover(bar, `<div class="t">Shuffle ${r.feature}</div>test RMSE rises by <b>${eur(r.rmse_increase)}</b>`);
+  });
+  el("text", {x: 100, y: 8 + d.length * rowH + 10, fill: "#8a93a3", "font-size": 10}, im, "RMSE increase when the column is shuffled");
+  $("#foot").textContent = `Data: ${M.dataset.source.replace("https://", "")} · ${M.dataset.train_rows} train / ${M.dataset.test_rows} test rows · model prices in euros (one snapshot, no dates); other currencies are converted at the rate shown.`;
+}
+
+
+/* ---------------- live eBay market ---------------- */
+let MARKET_CFG = null, MARKET_SEQ = 0, MARKET_EDITING = false;
+const esc = t => String(t).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const fromCur = (v, cur) => v / ((CURRENCIES[cur] || CURRENCIES.USD).rate);  // listing currency -> EUR
+function marketSetup(msg) {
+  $("#mBadge").textContent = "SETUP NEEDED"; $("#mBadge").className = "badge";
+  if (MARKET_CFG && MARKET_CFG.on_vercel) {
+    $("#mBody").innerHTML = `<div class="mk-sub">To show live eBay asking prices here, add <b>EBAY_CLIENT_ID</b> and <b>EBAY_CLIENT_SECRET</b> (optional <b>EBAY_MARKETPLACE</b>) in Vercel → Project → Settings → Environment Variables, then redeploy.
+      <a class="mk-link" href="https://developer.ebay.com/signin" target="_blank" rel="noopener">Get a free eBay key</a>.</div>`;
+    return;
+  }
+  const mk = (MARKET_CFG && MARKET_CFG.marketplaces) || ["EBAY_US"];
+  $("#mBody").innerHTML = `
+    <div class="mk-sub">Connect a free eBay developer key to compare this estimate with live asking prices on eBay.
+      <a class="mk-link" href="https://developer.ebay.com/signin" target="_blank" rel="noopener">Get a key</a> (Production App ID + Cert ID).</div>
+    <form class="mk-form" id="mkForm" autocomplete="off">
+      <input id="mkId" placeholder="App ID (Client ID)">
+      <input id="mkSecret" type="password" placeholder="Cert ID (Client Secret)">
+      <select id="mkMarket" class="full">${mk.map(m => `<option ${MARKET_CFG && MARKET_CFG.marketplace === m ? "selected" : ""}>${m}</option>`).join("")}</select>
+      <button class="go" type="submit">Connect eBay</button>
+    </form>
+    <div class="err" id="mkErr">${msg ? esc(msg) : ""}</div>
+    <div class="ref-note" style="margin-top:6px">Keys are saved only on this computer, in the project's .env file.</div>`;
+  $("#mkForm").onsubmit = async e => {
+    e.preventDefault();
+    const r = await fetch("/api/market/config", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({client_id: $("#mkId").value, client_secret: $("#mkSecret").value, marketplace: $("#mkMarket").value})}).then(r => r.json());
+    if (!r.ok) { $("#mkErr").textContent = r.message; return; }
+    MARKET_CFG = r; MARKET_EDITING = false; loadMarket();
+  };
+}
+function renderMarket(d) {
+  if (!d.configured) return marketSetup();
+  const change = MARKET_CFG && MARKET_CFG.on_vercel ? "" : `<button class="mk-link" id="mkChange" type="button">change key</button>`;
+  if (d.error) {
+    $("#mBadge").textContent = "ERROR"; $("#mBadge").className = "badge";
+    $("#mBody").innerHTML = `<div class="err">${esc(d.error)}</div><div class="mk-sub" style="margin-top:6px">${change}</div>`;
+  } else if (!d.median) {
+    $("#mBadge").textContent = "LIVE · " + d.marketplace; $("#mBadge").className = "badge ok";
+    $("#mBody").innerHTML = `<div class="mk-sub">No matching ${esc(d.condition.toLowerCase())} listings on ${d.marketplace} for “${esc(d.query)}”. ${change}</div>`;
+  } else {
+    $("#mBadge").textContent = "LIVE · " + d.marketplace; $("#mBadge").className = "badge ok";
+    const med = fromCur(d.median, d.currency), est = LAST_RESULT ? LAST_RESULT.predicted_price : null;
+    const diff = est ? (est - med) / med * 100 : null;
+    $("#mBody").innerHTML = `
+      <div class="mk-row">
+        <div><div class="mk-big">${eur(med)}</div><div class="mk-sub">median eBay asking price · ${d.sampled} of ${d.total.toLocaleString()} listings</div></div>
+        ${diff == null ? "" : `<div class="mk-diff">model ${diff >= 0 ? "+" : "−"}${Math.abs(diff).toFixed(0)}% vs eBay</div>`}
+      </div>
+      <div class="mk-sub" style="margin-top:6px">Middle half: ${eur(fromCur(d.p25, d.currency))} – ${eur(fromCur(d.p75, d.currency))} · ${esc(d.condition)} · search “${esc(d.query)}” · ${change}</div>
+      <div class="mk-list">${(d.listings || []).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener"><span>${esc(l.title)}</span><span>${eur(fromCur(l.price, d.currency))}</span></a>`).join("")}</div>
+      <div class="ref-note" style="margin-top:6px">Asking prices of active listings in ${d.currency}, converted at the rate shown in the header. eBay sellers set these, so they are not sold prices.</div>`;
+  }
+  const c = $("#mkChange"); if (c) c.onclick = () => { MARKET_EDITING = true; marketSetup(); };
+}
+let LAST_MARKET = null;
+async function loadMarket() {
+  const seq = ++MARKET_SEQ;
+  try {
+    if (!MARKET_CFG) MARKET_CFG = await fetch("/api/market/config").then(r => r.json());
+    if (!MARKET_CFG.configured) { if (!$("#mkForm")) marketSetup(); return; }
+    if (MARKET_EDITING) return;
+    $("#mBadge").textContent = "LOADING"; $("#mBadge").className = "badge";
+    const d = await fetch("/api/market", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(readForm())}).then(r => r.json());
+    if (seq !== MARKET_SEQ) return;  // a newer lookup started
+    LAST_MARKET = d; renderMarket(d);
+  } catch (e) { renderMarket({configured: true, error: "Live lookup failed: " + e.message}); }
+}
+
+/* ---------------- retrain ---------------- */
+const STEP_NAMES = ["Load data", "CV model search", "Held-out test", "Price range", "Importance", "Save model"];
+let TRAIN_ON_VERCEL = false;
+function drawSteps(stage, status) {
+  $("#steps").innerHTML = STEP_NAMES.map((n, i) => {
+    const k = i + 1;
+    let c = "";
+    if (status === "done" || stage > k) c = "done";
+    else if (stage === k && status === "running") c = "now";
+    else if (stage === k && status === "failed") c = "fail";
+    return `<div class="step ${c}">${k}. ${n}</div>`;
+  }).join("");
+}
+async function loadTrainModes() {
+  try {
+    const d = await fetch("/api/train/modes").then(r => r.json());
+    TRAIN_ON_VERCEL = d.on_vercel;
+    $("#trainMode").innerHTML = d.modes.map(m => `<option value="${m.id}">${m.label}</option>`).join("");
+    if (d.on_vercel) $("#trainSub").textContent = "Runs the pipeline on the server: cross-validated search, held-out test, then swaps the new model in. On Vercel the retrained model lasts until the server instance restarts; the deployed model is the permanent one.";
+  } catch (e) {}
+}
+async function startTraining() {
+  const btn = $("#trainBtn"), log = $("#trainLog"), lines = [];
+  btn.disabled = true; btn.textContent = "Training…"; log.hidden = false; log.textContent = "";
+  let stage = 0, status = "running";
+  drawSteps(stage, status);
+  const t0 = Date.now();
+  const tick = setInterval(() => { btn.textContent = `Training… ${Math.round((Date.now() - t0) / 1000)}s`; }, 1000);
+  try {
+    const res = await fetch("/api/train", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({mode: $("#trainMode").value})});
+    if (!res.ok || !res.body) throw new Error("server returned " + res.status);
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = "", done = null;
+    for (;;) {
+      const {value, done: end} = await reader.read();
+      if (end) break;
+      buf += dec.decode(value, {stream: true});
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const raw = buf.slice(0, i); buf = buf.slice(i + 1);
+        if (!raw.trim()) continue;
+        const ev = JSON.parse(raw);
+        if (ev.line) { lines.push(ev.line); log.textContent = lines.slice(-12).join("\n"); log.scrollTop = log.scrollHeight; }
+        if (ev.type === "stage") { stage = ev.stage; $("#trainSub").textContent = ev.text + "…"; drawSteps(stage, status); }
+        if (ev.type === "done") done = ev;
+        if (ev.type === "error") throw new Error(ev.message);
+      }
+    }
+    if (!done) throw new Error("the connection closed before training finished" + (TRAIN_ON_VERCEL ? " (Vercel's 300 s limit?)" : ""));
+    status = "done"; drawSteps(6, status);
+    [SCHEMA, METRICS] = await Promise.all([fetch("/api/schema").then(r => r.json()), fetch("/api/metrics").then(r => r.json())]);
+    lab(); run();
+    $("#trainSub").textContent = `New model live after ${Math.round(done.elapsed)}s: ${done.best_model.replace("Regressor", "")}, test R² ${done.test.r2.toFixed(3)}, MAE ${eur(done.test.mae)}.` +
+      (done.temporary ? " On Vercel this lasts until the server instance restarts." : "");
+  } catch (e) {
+    status = "failed"; drawSteps(stage || 1, status);
+    $("#trainSub").textContent = "Training failed: " + e.message + ". The previous model is still in use.";
+  } finally {
+    clearInterval(tick); btn.disabled = false; btn.textContent = "Train now";
+  }
+}
+
+(async function init() {
+  drawLaptop(); buildCurrencyPicker(); rateNote();
+  try {
+    [SCHEMA, METRICS] = await Promise.all([fetch("/api/schema").then(r => r.json()), fetch("/api/metrics").then(r => r.json())]);
+  } catch (e) { $("#err").textContent = "Could not reach the API."; return; }
+  buildForm(); lab(); histogram(null);
+  applyPreset("Gaming flagship");
+  $("#go").onclick = run;
+  run(); loadLiveRates();
+  $("#trainBtn").onclick = startTraining;
+  drawSteps(0, "idle"); loadTrainModes();
+})();
+
+/* ---------------- exploded view ----------------
+   "Take it apart" tilts the whole page in 3D and lifts every card off the sheet,
+   so you can see how the dashboard is layered. Drag to turn, scroll to pull apart.
+   Plain CSS 3D transforms: works in every modern browser, nothing is redrawn. */
+(function exploded() {
+  const body = document.body, shell = $(".shell"), btn = $("#toggle");
+  let apart = false, rx = 50, rz = -22, spread = 0, target = 0, raf = 0, drag = null, scale = 1;
+  document.querySelectorAll(".shell .card").forEach((c, i) => {
+    if (!c.style.getPropertyValue("--z")) c.style.setProperty("--z", (1 + (i % 3) * 0.4).toFixed(2));
+  });
+  const fit = () => { scale = Math.min(innerWidth / 2000, innerHeight / (shell.offsetHeight * 0.62 + 760)); };
+  const place = () => { shell.style.transform = apart ? `scale(${scale.toFixed(3)}) rotateX(${rx}deg) rotateZ(${rz}deg)` : ""; };
+  function tick() {
+    spread += (target - spread) * 0.14;
+    if (Math.abs(target - spread) < 0.3) spread = target;
+    shell.style.setProperty("--spread", spread.toFixed(1));
+    raf = spread !== target ? requestAnimationFrame(tick) : 0;
+  }
+  const pull = t => { target = Math.max(0, Math.min(170, t)); if (!raf) raf = requestAnimationFrame(tick); };
+  function set(on) {
+    apart = on;
+    if (on) { scrollTo(0, 0); body.classList.add("apart"); fit(); place(); pull(80); hideTip(); }
+    else { pull(0); body.classList.remove("apart"); place(); getSelection().removeAllRanges(); }
+    btn.textContent = on ? "Put it back together" : "Take it apart";
+  }
+  btn.addEventListener("click", () => set(!apart));
+  addEventListener("keydown", e => { if (e.key === "Escape" && apart) set(false); });
+  addEventListener("resize", () => { if (apart) { fit(); place(); } });
+  addEventListener("wheel", e => { if (!apart) return; e.preventDefault(); pull(target - e.deltaY * 0.12); }, {passive: false});
+  addEventListener("pointerdown", e => {
+    if (!apart || e.button !== 0 || e.target.closest("select,input,button,a,textarea,label")) return;
+    e.preventDefault(); drag = {x: e.clientX, y: e.clientY, rx, rz}; body.classList.add("dragging"); shell.style.transition = "none";
+  });
+  addEventListener("pointermove", e => {
+    if (!drag) return;
+    rz = drag.rz + (e.clientX - drag.x) * 0.25;
+    rx = Math.max(0, Math.min(72, drag.rx - (e.clientY - drag.y) * 0.2));
+    place();
+  });
+  addEventListener("pointerup", () => { if (!drag) return; drag = null; body.classList.remove("dragging"); shell.style.transition = ""; });
+})();
+</script>
+</body>
+</html>
